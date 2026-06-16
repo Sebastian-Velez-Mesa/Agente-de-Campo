@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agente de Campo: Operacion Atencion Perdida</title>
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1a1a1a;--panel:#2a2520;--card:#352f28;--gold:#c9a84c;--red:#c0392b;--beige:#d4c5a9;--text:#e8dcc8;--muted:#8a7e6b;--green:#27ae60;--stamp-red:#b71c1c;--neon-cyan:#00f0ff;--neon-magenta:#ff00e6;--neon-purple:#a855f7;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+.narrator{font-family:'Special Elite',cursive;color:var(--beige);line-height:1.7;font-size:1.05rem;}
+.app{display:flex;min-height:100vh;}
+/* SIDEBAR */
+.sidebar{width:320px;background:var(--panel);border-right:2px solid var(--gold);padding:20px;overflow-y:auto;transition:transform .3s;z-index:100;display:flex;flex-direction:column;gap:16px;}
+.sidebar h2{font-family:'Special Elite',cursive;color:var(--gold);font-size:1.2rem;text-align:center;border-bottom:1px dashed var(--muted);padding-bottom:10px;}
+.sidebar-toggle{display:none;position:fixed;top:10px;left:10px;z-index:200;background:var(--gold);color:var(--bg);border:none;padding:8px 14px;border-radius:4px;font-size:1.2rem;cursor:pointer;}
+.expediente-item{background:var(--card);border-left:3px solid var(--muted);padding:10px 12px;border-radius:0 6px 6px 0;font-size:.85rem;opacity:.4;transition:all .4s;}
+.expediente-item.solved{opacity:1;border-left-color:var(--gold);background:linear-gradient(135deg,var(--card),#3d362d);}
+.expediente-item .ei-title{font-family:'Special Elite',cursive;color:var(--gold);font-size:.9rem;}
+.expediente-item .ei-concept{color:var(--muted);font-size:.75rem;margin-top:2px;}
+.expediente-item .ei-answer{color:var(--green);font-size:.8rem;margin-top:4px;display:none;}
+.expediente-item.solved .ei-answer{display:block;}
+/* BRIEFCASE */
+.briefcase{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px;}
+.brief-icon{width:100%;aspect-ratio:1;background:var(--card);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;opacity:.3;transition:all .4s;position:relative;cursor:default;}
+.brief-icon.unlocked{opacity:1;background:linear-gradient(135deg,#3d362d,#4a3f2f);box-shadow:0 0 10px rgba(201,168,76,.2);}
+.brief-icon .tooltip{position:absolute;bottom:110%;left:50%;transform:translateX(-50%);background:var(--bg);color:var(--beige);padding:4px 8px;border-radius:4px;font-size:.7rem;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .2s;font-family:'Special Elite',cursive;}
+.brief-icon:hover .tooltip{opacity:1;}
+/* SCORE */
+.score-panel{background:var(--card);border-radius:8px;padding:12px;text-align:center;}
+.score-panel .points{font-size:2rem;color:var(--gold);font-family:'Special Elite',cursive;}
+.score-panel .rank{color:var(--beige);font-size:.85rem;margin-top:4px;font-family:'Special Elite',cursive;}
+/* MAIN */
+.main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px;position:relative;}
+/* SCREENS */
+.screen{display:none;width:100%;max-width:700px;animation:fadeIn .5s;}
+.screen.active{display:block;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+/* TITLE SCREEN */
+.title-screen{text-align:center;}
+.title-screen h1{font-family:'Special Elite',cursive;color:var(--gold);font-size:2.5rem;text-shadow:2px 2px 4px rgba(0,0,0,.5);margin-bottom:10px;}
+.title-screen .subtitle{color:var(--beige);font-family:'Special Elite',cursive;font-size:1.1rem;margin-bottom:30px;}
+.title-screen .detective-art{font-size:5rem;margin:20px 0;filter:drop-shadow(0 0 20px rgba(201,168,76,.3));}
+.btn{font-family:'Special Elite',cursive;background:linear-gradient(135deg,var(--gold),#b8953a);color:var(--bg);border:none;padding:14px 36px;font-size:1.1rem;border-radius:6px;cursor:pointer;transition:all .2s;text-transform:uppercase;letter-spacing:1px;}
+.btn:hover{transform:translateY(-2px);box-shadow:0 4px 15px rgba(201,168,76,.4);}
+.btn-secondary{background:linear-gradient(135deg,#555,#444);color:var(--text);}
+.btn-secondary:hover{box-shadow:0 4px 15px rgba(100,100,100,.4);}
+/* DESK & FOLDER ENHANCEMENTS */
+.desk-background { width: 100%; min-height: 80vh; display: flex; align-items: center; justify-content: center; perspective: 1200px; padding: 20px; }
+.physical-folder { width: 100%; max-width: 500px; height: 600px; position: relative; transform-style: preserve-3d; cursor: pointer; transition: transform 0.6s ease; }
+.physical-folder.open { cursor: default; }
+.folder-cover, .folder-inside { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 0 10px 10px 5px; transform-origin: left center; transition: transform 0.8s cubic-bezier(0.4, 0.0, 0.2, 1); }
+.folder-cover { background: #d4b57e; z-index: 5; box-shadow: 5px 5px 15px rgba(0,0,0,0.5), inset 0 0 50px rgba(139,105,20,0.3); border: 2px solid #bda06d; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; backface-visibility: hidden; }
+.folder-cover::after { content: ''; position: absolute; top: 0; left: 0; width: 30px; height: 100%; background: linear-gradient(to right, rgba(0,0,0,0.2), transparent); border-radius: 5px 0 0 5px; }
+.folder-tab { position: absolute; top: -35px; right: 20px; background: #d4b57e; padding: 8px 20px; border-radius: 10px 10px 0 0; border: 2px solid #bda06d; border-bottom: none; font-family: 'Special Elite', cursive; color: #5a3a1a; font-size: 1rem; font-weight: bold; box-shadow: inset 0 5px 10px rgba(255,255,255,0.2); }
+.folder-inside { background: #c2a167; z-index: 1; display: flex; align-items: center; justify-content: center; padding: 20px; box-shadow: inset 5px 0 20px rgba(0,0,0,0.4); }
+.paper-document { background: #fdf8e9; width: 100%; height: 95%; padding: 30px 20px; box-shadow: 2px 2px 10px rgba(0,0,0,0.3); position: relative; transform: rotate(1deg); transition: opacity 0.5s; opacity: 0; pointer-events: none; }
+.physical-folder.open .folder-cover { transform: rotateY(-110deg); }
+.physical-folder.open .paper-document { opacity: 1; pointer-events: auto; transition-delay: 0.4s; }
+.top-secret-stamp { color: var(--stamp-red); font-family: 'Special Elite', cursive; border: 4px solid var(--stamp-red); padding: 5px 15px; opacity: 0.7; letter-spacing: 2px; text-shadow: none; position:absolute; }
+/* CASE SCREEN */
+.case-header{text-align:center;margin-bottom:20px;}
+.case-header .case-number{color:var(--muted);font-family:'Special Elite',cursive;font-size:.9rem;}
+.case-header h2{font-family:'Special Elite',cursive;color:var(--gold);font-size:1.5rem;margin:4px 0;}
+.case-header .concept{color:var(--red);font-family:'Special Elite',cursive;font-size:.85rem;}
+.narrative-box{background:var(--card);border:1px solid var(--muted);border-radius:8px;padding:20px;margin-bottom:24px;position:relative;}
+.narrative-box::before{content:'"';position:absolute;top:-10px;left:10px;font-size:3rem;color:var(--gold);font-family:serif;opacity:.3;}
+.question-box{background:linear-gradient(135deg,#2a2520,#352f28);border:1px solid var(--gold);border-radius:8px;padding:20px;margin-bottom:16px;}
+.question-box h3{font-family:'Special Elite',cursive;color:var(--gold);font-size:1rem;margin-bottom:12px;}
+.option{display:block;width:100%;text-align:left;background:var(--card);color:var(--text);border:1px solid var(--muted);padding:14px 16px;margin-bottom:10px;border-radius:6px;font-size:.95rem;cursor:pointer;transition:all .2s;font-family:'Inter',sans-serif;}
+.option:hover{border-color:var(--gold);background:#3d362d;transform:translateX(5px);}
+.option.correct{border-color:var(--green);background:rgba(39,174,96,.15);color:var(--green);}
+.option.wrong{border-color:var(--red);background:rgba(192,57,43,.1);color:var(--red);animation:shake .4s;}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.feedback{margin-top:16px;padding:16px;border-radius:8px;display:none;animation:fadeIn .3s;}
+.feedback.show{display:block;}
+.feedback.success{background:rgba(39,174,96,.1);border:1px solid var(--green);}
+.feedback.error{background:rgba(192,57,43,.1);border:1px solid var(--red);}
+/* STAMP */
+.stamp-overlay{position:fixed;top:0;left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;z-index:500;pointer-events:none;opacity:0;}
+.stamp-overlay.show{animation:stampAppear 1.2s forwards;}
+.stamp{font-family:'Special Elite',cursive;color:var(--stamp-red);font-size:3rem;border:6px solid var(--stamp-red);padding:10px 30px;transform:rotate(-15deg) scale(0);border-radius:8px;text-transform:uppercase;letter-spacing:4px;text-shadow:1px 1px 0 rgba(0,0,0,.3);box-shadow:inset 0 0 10px rgba(183,28,28,.3);}
+@keyframes stampAppear{0%{opacity:1}50%{opacity:1}100%{opacity:0}}
+.stamp-overlay.show .stamp{animation:slamStamp .6s forwards;}
+@keyframes slamStamp{0%{transform:rotate(-15deg) scale(3);opacity:0}30%{transform:rotate(-15deg) scale(1);opacity:1}50%{transform:rotate(-12deg) scale(1.05)}70%{transform:rotate(-15deg) scale(1)}100%{transform:rotate(-15deg) scale(1);opacity:.8}}
+/* ===== BOSS BATTLE ===== */
+.boss-arena{text-align:center;position:relative;}
+.boss-entity{width:160px;height:160px;margin:20px auto;border-radius:50%;background:radial-gradient(circle,var(--neon-magenta),var(--neon-purple),#1a1a2e);display:flex;align-items:center;justify-content:center;font-size:4.5rem;box-shadow:0 0 40px var(--neon-cyan),0 0 80px var(--neon-magenta),inset 0 0 30px rgba(0,0,0,.5);animation:bossPulse 2s ease-in-out infinite;position:relative;transition:all .6s;}
+@keyframes bossPulse{0%,100%{box-shadow:0 0 40px var(--neon-cyan),0 0 80px var(--neon-magenta);transform:scale(1)}50%{box-shadow:0 0 60px var(--neon-magenta),0 0 100px var(--neon-cyan);transform:scale(1.05)}}
+.boss-entity.hit{animation:bossHit .5s ease-out!important;filter:brightness(2) hue-rotate(180deg);}
+@keyframes bossHit{0%,100%{transform:translateX(0)}10%{transform:translateX(-15px) rotate(-5deg)}20%{transform:translateX(15px) rotate(5deg)}30%{transform:translateX(-10px) rotate(-3deg)}40%{transform:translateX(10px) rotate(3deg)}50%{transform:translateX(-5px)}60%{transform:translateX(5px)}70%{transform:translateX(0)}}
+.boss-entity.enraged{animation:bossEnraged .4s ease-out!important;transform:scale(1.15);}
+@keyframes bossEnraged{0%{transform:scale(1)}50%{transform:scale(1.2);box-shadow:0 0 80px var(--neon-magenta),0 0 120px red}100%{transform:scale(1.15)}}
+.boss-entity.defeated{animation:bossDefeat 1.5s forwards!important;pointer-events:none;}
+@keyframes bossDefeat{0%{transform:scale(1);opacity:1;filter:none}30%{transform:scale(1.3);filter:brightness(3) saturate(0)}60%{transform:scale(.5);opacity:.5;filter:grayscale(1) brightness(.5)}100%{transform:scale(0) rotate(720deg);opacity:0}}
+.boss-name{font-family:'Special Elite',cursive;color:var(--neon-cyan);font-size:1.8rem;text-shadow:0 0 15px var(--neon-cyan);margin:10px 0 5px;}
+.boss-subtitle{color:var(--neon-magenta);font-size:.85rem;margin-bottom:15px;font-style:italic;}
+/* HEALTH BAR */
+.health-bar-container{max-width:400px;margin:0 auto 20px;background:rgba(0,0,0,.5);border:2px solid var(--neon-purple);border-radius:20px;padding:4px;position:relative;}
+.health-bar-label{font-family:'Special Elite',cursive;color:var(--neon-cyan);font-size:.8rem;position:absolute;top:-20px;left:0;width:100%;}
+.health-bar-track{display:flex;gap:4px;height:28px;}
+.health-segment{flex:1;border-radius:12px;transition:all .6s;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;}
+.health-segment span{font-family:'Special Elite',cursive;font-size:.65rem;color:rgba(255,255,255,.9);position:relative;z-index:2;text-shadow:0 0 4px rgba(0,0,0,.8);}
+.health-segment.active{background:linear-gradient(90deg,var(--neon-magenta),var(--neon-purple));}
+.health-segment.active::after{content:'';position:absolute;top:0;left:-100%;width:200%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.2),transparent);animation:healthShine 2s infinite;}
+@keyframes healthShine{0%{left:-100%}100%{left:100%}}
+.health-segment.depleted{background:rgba(60,60,60,.5);transform:scaleY(.7);}
+.health-segment.depleted span{opacity:.3;text-decoration:line-through;}
+/* BOSS DIALOGUE */
+.boss-dialogue{background:linear-gradient(135deg,rgba(168,85,247,.1),rgba(0,240,255,.05));border:1px solid var(--neon-purple);border-radius:8px;padding:16px;margin:16px 0;font-family:'Special Elite',cursive;color:var(--neon-cyan);font-size:.95rem;line-height:1.6;text-shadow:0 0 5px rgba(0,240,255,.3);}
+/* BOSS OPTIONS */
+.boss-option{display:block;width:100%;text-align:left;background:rgba(168,85,247,.08);color:var(--text);border:1px solid var(--neon-purple);padding:14px 16px;margin-bottom:10px;border-radius:6px;font-size:.95rem;cursor:pointer;transition:all .2s;font-family:'Inter',sans-serif;}
+.boss-option:hover{border-color:var(--neon-cyan);background:rgba(0,240,255,.1);transform:translateX(5px);box-shadow:0 0 10px rgba(0,240,255,.2);}
+.boss-option.correct{border-color:var(--green);background:rgba(39,174,96,.15);color:var(--green);}
+.boss-option.wrong{border-color:var(--red);background:rgba(192,57,43,.1);color:var(--red);animation:shake .4s;}
+/* PARTICLES */
+.particle{position:absolute;width:6px;height:6px;border-radius:50%;pointer-events:none;z-index:10;}
+@keyframes particleFly{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--px),var(--py)) scale(0)}}
+/* VICTORY SCREEN */
+.victory-screen{text-align:center;position:relative;overflow:hidden;}
+.victory-title{font-family:'Special Elite',cursive;font-size:2.2rem;color:var(--gold);text-shadow:0 0 20px rgba(201,168,76,.5);margin:20px 0 10px;animation:victoryGlow 1.5s ease-in-out infinite alternate;}
+@keyframes victoryGlow{0%{text-shadow:0 0 20px rgba(201,168,76,.3)}100%{text-shadow:0 0 40px rgba(201,168,76,.7),0 0 60px rgba(201,168,76,.3)}}
+.victory-badge{width:120px;height:120px;margin:15px auto;border-radius:50%;background:linear-gradient(135deg,var(--gold),#e2c04c,var(--gold));border:4px solid #f5d76e;display:flex;align-items:center;justify-content:center;font-size:3rem;box-shadow:0 0 30px rgba(201,168,76,.4);animation:badgeSpin 1s ease-out;}
+@keyframes badgeSpin{0%{transform:rotateY(180deg) scale(0)}60%{transform:rotateY(-20deg) scale(1.1)}100%{transform:rotateY(0) scale(1)}}
+.flash-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:white;z-index:600;pointer-events:none;opacity:0;}
+.flash-overlay.flash{animation:flashBang .4s ease-out;}
+@keyframes flashBang{0%{opacity:.8}100%{opacity:0}}
+/* CONFETTI */
+.confetti-piece{position:fixed;width:10px;height:10px;top:-20px;z-index:550;pointer-events:none;animation:confettiFall var(--dur,3s) linear forwards;}
+@keyframes confettiFall{0%{transform:translateX(0) rotateZ(0);opacity:1}25%{transform:translateX(var(--sx,30px)) rotateZ(90deg)}50%{transform:translateX(var(--sx2,-20px)) rotateZ(180deg)}75%{transform:translateX(var(--sx,30px)) rotateZ(270deg)}100%{transform:translateX(var(--sx2,-20px)) rotateZ(360deg);top:105vh;opacity:0}}
+/* COPY TOAST */
+.copy-toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--green);color:white;padding:12px 24px;border-radius:8px;font-family:'Special Elite',cursive;font-size:1rem;z-index:999;opacity:0;transition:all .4s;}
+.copy-toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+/* FINAL SCREEN */
+.final-screen{text-align:center;}
+.cork-board{background:linear-gradient(135deg,#8B6914,#A0782C,#8B6914);border:8px solid #5a3a1a;border-radius:8px;padding:30px 20px;margin:20px 0;position:relative;box-shadow:inset 0 0 30px rgba(0,0,0,.4);}
+.cork-board h2{font-family:'Special Elite',cursive;color:#2c1810;font-size:1.3rem;margin-bottom:20px;text-shadow:1px 1px 0 rgba(255,255,255,.2);}
+.evidence-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px;position:relative;}
+.evidence-card{background:#fff8e7;color:#2c1810;padding:12px;border-radius:2px;font-size:.78rem;box-shadow:2px 2px 8px rgba(0,0,0,.3);transform:rotate(var(--rot,0deg));transition:transform .2s;position:relative;z-index:2;}
+.evidence-card:hover{transform:rotate(0deg) scale(1.05);z-index:3;}
+.evidence-card .ec-title{font-family:'Special Elite',cursive;color:var(--red);font-size:.85rem;margin-bottom:4px;border-bottom:1px solid #ccc;padding-bottom:4px;}
+.pin{width:14px;height:14px;background:radial-gradient(circle,#e74c3c,#c0392b);border-radius:50%;position:absolute;top:-7px;left:50%;transform:translateX(-50%);box-shadow:0 2px 4px rgba(0,0,0,.3);z-index:4;}
+.red-string{position:absolute;top:0;left:0;width:100%;height:100%;z-index:1;pointer-events:none;}
+.final-buttons{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:20px;}
+/* EASTER EGG */
+.ee-tooltip{position:fixed;background:var(--bg);color:var(--beige);font-family:'Special Elite',cursive;padding:8px 14px;border-radius:6px;border:1px solid var(--gold);font-size:.85rem;z-index:999;pointer-events:none;opacity:0;transition:opacity .3s;max-width:250px;text-align:center;}
+.ee-tooltip.show{opacity:1;}
+.fourth-wall-msg{background:linear-gradient(135deg,var(--card),#2a2520);border:2px dashed var(--gold);border-radius:8px;padding:20px;margin-top:16px;animation:fadeIn .5s;font-family:'Special Elite',cursive;color:var(--gold);font-size:.95rem;line-height:1.7;display:none;}
+.fourth-wall-msg.show{display:block;}
+/* RESPONSIVE */
+@media(max-width:768px){
+.sidebar{position:fixed;left:0;top:0;height:100%;transform:translateX(-100%);}
+.sidebar.open{transform:translateX(0);}
+.sidebar-toggle{display:block;}
+.main{padding:15px;padding-top:50px;}
+.title-screen h1{font-size:1.8rem;}
+.stamp{font-size:2rem;padding:8px 20px;}
+.evidence-grid{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;}
+.briefcase{grid-template-columns:repeat(4,1fr);gap:6px;}
+.boss-entity{width:120px;height:120px;font-size:3.5rem;}
+.boss-name{font-size:1.4rem;}
+.victory-title{font-size:1.6rem;}
+}
+</style>
+</head>
+<body>
+<button class="sidebar-toggle" onclick="toggleSidebar()">&#9776; Expediente</button>
+<div class="app">
+<aside class="sidebar" id="sidebar">
+<h2>&#128269; Expediente del Caso</h2>
+<div class="score-panel">
+<div class="points" id="scoreDisplay">0</div>
+<div>Puntos de Detective</div>
+<div class="rank" id="rankDisplay">Detective Novato</div>
+</div>
+<h2>&#128188; Maletin del Detective</h2>
+<div class="briefcase" id="briefcase"></div>
+<h2>&#128203; Notas del Expediente</h2>
+<div id="expedienteList"></div>
+</aside>
+<main class="main">
+<!-- Title Screen -->
+<div class="screen active" id="titleScreen">
+  <div class="desk-background">
+    <div class="physical-folder" onclick="openFolder(this)">
+      <div class="folder-cover">
+        <div class="folder-tab">EXPEDIENTE MFS-2025</div>
+        <div class="top-secret-stamp" style="top:40%; left:50%; transform:translate(-50%,-50%) rotate(-15deg); font-size:3.5rem; z-index:10; border-width: 6px;">TOP SECRET</div>
+        <h1 style="margin-top: 150px; color:#2c1810; font-family:'Special Elite',cursive; text-shadow:none; text-align:center; padding:0 20px;">Operacion:<br>Atencion Perdida</h1>
+        <div style="margin-top: auto; margin-bottom: 50px; font-family:'Special Elite',cursive; color:#5a3a1a; font-size:1.2rem; background:rgba(255,255,255,0.3); padding:5px 15px; border-radius:4px; animation: pulseText 2s infinite;">HAGA CLIC PARA ABRIR</div>
+        <style>@keyframes pulseText { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }</style>
+      </div>
+      <div class="folder-inside">
+        <div class="paper-document">
+          <div class="detective-art" id="detectiveArt" style="font-size:3rem; margin:10px 0;">&#128373;</div>
+          <h2 style="font-family:'Special Elite',cursive; color:#2c1810; border-bottom:2px solid #2c1810; display:inline-block; margin-bottom:15px; font-size:1.4rem;">AGENCIA DE INVESTIGACION</h2>
+          <p class="narrator" style="color:#2c1810; text-shadow:none; text-align:left; font-size:0.95rem;">Bienvenido a la Agencia de Investigacion Cientifica, agente. Tenemos un caso que requiere sus... peculiares habilidades.</p>
+          <p class="narrator" style="color:#2c1810; text-shadow:none; text-align:left; font-size:0.95rem; margin-top:10px;">Los estudiantes de sexto grado del Colegio Marco Fidel Suarez han perdido por completo la capacidad de prestar atencion en clase. Todas las pistas de los informantes apuntan a una app altamente sospechosa: <strong>TikTok</strong>.</p>
+          <p class="narrator" style="color:#800000; font-weight:bold; margin-top:15px; display:block; border-top:1px dashed #5a3a1a; padding-top:15px; text-shadow:none; text-align:left; font-size:0.95rem;">Su mision: construir un expediente de investigacion cientifica impecable para resolver el caso usando el metodo cuantitativo.</p>
+          <button class="btn" onclick="startGame(event)" style="margin-top:25px; box-shadow:2px 2px 5px rgba(0,0,0,0.3); font-size:1rem; padding:12px 24px;">&#128270; Aceptar la Mision</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- Case Screen -->
+<div class="screen" id="caseScreen">
+<div class="case-header">
+<div class="case-number" id="caseNumber"></div>
+<h2 id="caseName"></h2>
+<div class="concept" id="caseConcept"></div>
+</div>
+<div class="narrative-box narrator" id="narrative"></div>
+<div class="question-box">
+<h3 id="questionText"></h3>
+<div id="optionsContainer"></div>
+</div>
+<div class="feedback narrator" id="feedback"></div>
+<button class="btn" id="nextBtn" style="display:none;margin-top:16px;" onclick="nextCase()">Siguiente Caso &#8594;</button>
+</div>
+<!-- Boss Battle Screen -->
+<div class="screen" id="bossScreen"></div>
+<!-- Victory Screen -->
+<div class="screen" id="victoryScreen"></div>
+<!-- Final Screen -->
+<div class="screen" id="finalScreen"></div>
+</main>
+</div>
+<div class="stamp-overlay" id="stampOverlay"><div class="stamp">Caso Resuelto</div></div>
+<div class="flash-overlay" id="flashOverlay"></div>
+<div class="ee-tooltip" id="eeTooltip"></div>
+<div class="copy-toast" id="copyToast">Expediente copiado al portapapeles!</div><script>
+/* ===== GAME DATA ===== */
+const CASES = [
+{
+  name: 'Caso "El crimen sin nombre"',
+  concept: 'Planteamiento del Problema',
+  icon: '&#128269;', iconLabel: 'Lupa',
+  narrative: 'La directora del colegio lo recibe con cara de desesperacion. "Detective, mis estudiantes estan como zombis en clase. Nadie presta atencion, las notas bajan y los profesores estan al borde del colapso". Usted saca su libreta y mastica un lapiz imaginario. Antes de salir corriendo a acusar a TikTok, necesita algo fundamental: definir el problema con precision quirurgica. Un buen detective no persigue sombras, agente.',
+  question: 'Que anotaria en su expediente como planteamiento del problema?',
+  options: [
+    'TikTok es malo y los estudiantes deberian dejar de usarlo inmediatamente.',
+    'Se desconoce si existe una relacion entre el uso de TikTok y los niveles de atencion sostenida en estudiantes de sexto grado del Colegio Marco Fidel Suarez.',
+    'Los jovenes de hoy no respetan nada y por eso no prestan atencion.'
+  ],
+  correct: 1,
+  successMsg: 'Excelente, agente. Objetivo, medible y sin juicios de valor. Asi se plantea un problema cientifico, no con dramas de telenovela.',
+  failMsgs: [
+    'Calma, agente. Esto es ciencia, no un editorial de periodico. Necesitamos objetividad, no opiniones. Un planteamiento del problema debe ser medible y libre de juicios.',
+    'Eso lo diria mi abuelo, no un investigador. El planteamiento del problema debe ser especifico, objetivo y referirse a variables medibles, no a opiniones generacionales.'
+  ],
+  expediente: 'Se desconoce si existe relacion entre el uso de TikTok y la atencion sostenida en estudiantes de 6to grado del Colegio Marco Fidel Suarez.'
+},
+{
+  name: 'Caso "La pregunta que lo cambia todo"',
+  concept: 'Pregunta de Investigacion',
+  icon: '&#10067;', iconLabel: 'Pregunta',
+  narrative: 'El conserje del colegio se acerca misteriosamente. "Detective, yo los he visto... en los recreos todos con el telefonito, deslizando, deslizando...". Interesante testimonio, pero usted necesita mas que chismes de pasillo. Necesita formular LA pregunta: esa que guiara toda su investigacion como una brujula. Una pregunta bien hecha es como una bala de plata, agente.',
+  question: 'Cual es la pregunta de investigacion correcta para este caso?',
+  options: [
+    'Cual es la relacion entre el tiempo de uso diario de TikTok y el nivel de atencion sostenida en estudiantes de sexto grado del Colegio Marco Fidel Suarez en 2025?',
+    'Por que TikTok arruina la atencion de los estudiantes?',
+    'Cuantas horas al dia pasan los jovenes en TikTok a nivel mundial?'
+  ],
+  correct: 0,
+  successMsg: 'Brillante. Delimitada en poblacion, tiempo y variables. Esta pregunta es un laser, agente, no una linterna desenfocada.',
+  failMsgs: [
+    'Esa pregunta ya presupone la respuesta. Seria como decir "por que el sospechoso es culpable" antes del juicio. La pregunta de investigacion debe ser abierta y delimitada.',
+    'Demasiado amplia, agente. Necesitamos una pregunta delimitada a nuestra poblacion, nuestro contexto y nuestras variables especificas, no un estudio mundial.'
+  ],
+  expediente: 'Cual es la relacion entre el tiempo de uso diario de TikTok y el nivel de atencion sostenida en estudiantes de 6to del Colegio MFS, 2025?'
+},
+{
+  name: 'Caso "La corazonada del detective"',
+  concept: 'Hipotesis (H1 y H0)',
+  icon: '&#128161;', iconLabel: 'Hipotesis',
+  narrative: 'Usted esta en su oficina oscura, con una lampara apuntandole a la cara como en las peliculas. Las pistas no mienten, agente. Pero antes de acusar a TikTok de ser el villano de esta historia, necesita algo mas que sospechas: necesita una HIPOTESIS. De hecho, necesita dos: su corazonada oficial (H1) y la posibilidad de que este equivocado (H0). Si, agente, la ciencia tambien contempla que usted meta la pata.',
+  question: 'Cual es el par correcto de hipotesis para este caso?',
+  options: [
+    'H1: TikTok es peligroso para los jovenes. H0: TikTok no es peligroso.',
+    'H1: Existe una relacion significativa entre el tiempo de uso de TikTok y el nivel de atencion sostenida. H0: No existe relacion significativa entre estas variables.',
+    'H1: Los estudiantes usan mucho TikTok. H0: Los estudiantes no usan TikTok.'
+  ],
+  correct: 1,
+  successMsg: 'Perfecto. H1 propone la relacion, H0 la niega. Son como el angel y el demonio en sus hombros, pero cientificos. Ambas deben ser comprobables.',
+  failMsgs: [
+    'Eso es una opinion disfrazada de hipotesis. Las hipotesis deben proponer relaciones especificas entre variables medibles, no juicios de valor sobre una app.',
+    'Eso describe un hecho, no una relacion entre variables. Las hipotesis H1 y H0 deben establecer si existe o no una relacion significativa entre las variables del estudio.'
+  ],
+  expediente: 'H1: Existe relacion significativa entre uso de TikTok y atencion sostenida. H0: No existe relacion significativa.'
+},
+{
+  name: 'Caso "Hasta donde llega esto?"',
+  concept: 'Nivel de Investigacion',
+  icon: '&#128200;', iconLabel: 'Nivel',
+  narrative: 'El caso se complica. Un profesor de matematicas le confiesa: "He notado que los que mas usan TikTok son los que menos atienden, pero no se si una cosa causa la otra". Exacto, profesor. Y esa distincion es crucial. No todos los detectives investigan igual: algunos solo describen la escena, otros buscan conexiones, y los mas osados buscan causas. Usted debe elegir su nivel, agente.',
+  question: 'Que nivel de investigacion corresponde a este caso?',
+  options: [
+    'Exploratorio: porque nadie ha estudiado TikTok antes.',
+    'Correlacional: porque buscamos establecer si existe una relacion entre dos variables sin manipular ninguna.',
+    'Experimental: porque vamos a prohibirles TikTok a un grupo y ver que pasa.'
+  ],
+  correct: 1,
+  successMsg: 'Correcto. No vamos a manipular nada, solo a medir la relacion. Es como observar a los sospechosos desde lejos con binoculares, no como entrar a su casa a mover los muebles.',
+  failMsgs: [
+    'Ya existen estudios sobre redes sociales y atencion, asi que no es terreno inexplorado. El nivel exploratorio se usa cuando hay muy poca informacion previa.',
+    'Prohibir TikTok seria un experimento, y nosotros no estamos aqui para eso (ademas, los estudiantes nos lanzarian los pupitres). Necesitamos un nivel que mida relaciones sin manipular variables.'
+  ],
+  expediente: 'Nivel correlacional: se busca medir la relacion entre las variables sin manipulacion.'
+},
+{
+  name: 'Caso "El plano de la operacion"',
+  concept: 'Diseno de Investigacion',
+  icon: '&#128466;', iconLabel: 'Diseno',
+  narrative: 'Es hora de trazar el plan maestro. Usted despliega un plano sobre la mesa (dramaticamente, por supuesto). Todo gran detective necesita un plan de operaciones: donde ir, que buscar, y lo mas importante, como hacerlo sin contaminar la evidencia. En la ciencia le llaman "diseno de investigacion". Suena menos cool, pero es igual de crucial.',
+  question: 'Que tipo de diseno de investigacion es el adecuado?',
+  options: [
+    'Experimental: con grupo control y grupo experimental asignados al azar.',
+    'No experimental, transversal: se observan las variables tal como se presentan en un momento determinado, sin manipularlas.',
+    'Pre-experimental: con un solo grupo al que se le aplica un tratamiento.'
+  ],
+  correct: 1,
+  successMsg: 'Exacto. No experimental porque no manipulamos nada, y transversal porque medimos todo en un solo momento, como una fotografia del crimen. Click.',
+  failMsgs: [
+    'Un diseno experimental requiere manipular variables y asignar grupos al azar. Nosotros somos detectives observadores, no cientificos de laboratorio.',
+    'Pre-experimental implica aplicar un tratamiento. Nosotros no vamos a "tratar" a nadie, solo observamos la realidad tal como es en un momento especifico.'
+  ],
+  expediente: 'Diseno no experimental, transversal: observacion de variables sin manipulacion en un momento unico.'
+},
+{
+  name: 'Caso "Las herramientas del oficio"',
+  concept: 'Tecnicas de Recoleccion de Datos',
+  icon: '&#128221;', iconLabel: 'Encuesta',
+  narrative: 'Todo detective tiene sus gadgets favoritos. James Bond tiene su reloj-laser; usted tiene... formularios. Pero no cualquier formulario, agente. Para este caso necesita dos instrumentos especializados: uno para medir cuanto TikTok consumen los sospechosos, y otro para medir su atencion. No se preocupe, son mas emocionantes de lo que suenan. Bueno, casi.',
+  question: 'Cuales son las herramientas correctas para recolectar datos en este caso?',
+  options: [
+    'Una entrevista informal a los estudiantes preguntandoles si creen que TikTok los distrae.',
+    'Un cuestionario sobre habitos de uso de TikTok (variable independiente) y el Test de Atencion D2 (variable dependiente: atencion sostenida).',
+    'Revisar las calificaciones de los estudiantes y sus perfiles de TikTok.'
+  ],
+  correct: 1,
+  successMsg: 'Perfecto. El cuestionario mide el uso de TikTok de forma estandarizada, y el Test D2 es un instrumento validado para medir atencion sostenida. Herramientas profesionales para un detective profesional.',
+  failMsgs: [
+    'Una entrevista informal es demasiado subjetiva para investigacion cuantitativa. Necesitamos instrumentos estandarizados que arrojen datos medibles y comparables.',
+    'Revisar calificaciones no mide atencion sostenida directamente, y espiar perfiles no es etico ni cientifico. Necesitamos instrumentos validados y estandarizados.'
+  ],
+  expediente: 'Instrumentos: Cuestionario de uso de TikTok + Test de Atencion D2 (atencion sostenida).'
+},
+{
+  name: 'Caso "Conectando los puntos"',
+  concept: 'Tecnica de Analisis de Datos',
+  icon: '&#128208;', iconLabel: 'Correlacion',
+  narrative: 'Las pruebas estan sobre la mesa. Los datos han sido recolectados. Ahora viene el momento de la verdad: conectar los puntos. Como en las peliculas cuando el detective pone todas las fotos en la pared y empieza a unirlas con hilo rojo. Pero en vez de hilo rojo, usted usara estadistica. Se que suena menos dramatico, pero creame: un coeficiente de correlacion bien calculado puede ser tan revelador como una huella dactilar.',
+  question: 'Cual es la tecnica de analisis correcta para este caso?',
+  options: [
+    'Analisis de regresion multiple con variables de control sociodemograficas.',
+    'Analisis de Varianza (ANOVA) para comparar medias entre distintos grupos de estudiantes.',
+    'Coeficiente de correlacion de Pearson con representacion en diagrama de dispersion, para medir la fuerza y direccion de la relacion entre las dos variables.'
+  ],
+  correct: 2,
+  successMsg: 'Brillante, agente. Pearson mide la fuerza y direccion de la relacion lineal, y el diagrama de dispersion la hace visible. Es el hilo rojo de nuestra pared de evidencias, pero con numeros.',
+  failMsgs: [
+    'La regresion multiple es demasiado compleja para nuestro caso con dos variables. La correlacion de Pearson es la herramienta precisa para medir la relacion entre dos variables cuantitativas.',
+    'ANOVA compara medias de grupos, pero nosotros no dividimos a los estudiantes en grupos; buscamos medir la relacion directa entre dos variables cuantitativas continuas, asi que necesitamos Pearson.'
+  ],
+  expediente: 'Tecnica: Correlacion de Pearson + diagrama de dispersion para evaluar relacion entre variables.'
+}
+];
+
+/* ===== BOSS DATA ===== */
+const BOSS_PHASES = [
+  {
+    name: 'Fase 1: La Prueba de Validez',
+    dialogue: '"Miras mis luces y te hipnotizas. Crees que tu caso es solido, detective, pero !mezclas peras con manzanas! Demuestra que sabes que estas investigando."',
+    question: 'Si nuestro nivel es CORRELACIONAL, !Cual de estas combinaciones es valida?',
+    options: [
+      'Diseno Experimental + Prueba t de Student.',
+      'Diseno No experimental + Correlacion de Pearson.',
+      'Diseno Pre-experimental + ANOVA.'
+    ],
+    correct: 1,
+    hitMsg: '"!Ouch! !Eso tuvo coherencia interna!"',
+    missMsg: '"!Ja! Tus metodos son tan inconsistentes como mis trends de baile. !Vuelve a intentarlo!"'
+  },
+  {
+    name: 'Fase 2: La Prueba de Coherencia',
+    dialogue: '"Te salvaste una vez. Pero mi scroll es infinito. !Dime si recuerdas que era lo que intentabas probar antes de perderte en mi feed!"',
+    question: '!Cual es la relacion logica correcta en nuestro caso?',
+    options: [
+      'Problema: Uso de TikTok y atencion -> Hipotesis (H1): No hay relacion -> Nivel: Exploratorio.',
+      'Problema: Uso de TikTok y notas -> Hipotesis (H1): Existen diferencias de genero -> Nivel: Correlacional.',
+      'Problema: Uso de TikTok y atencion -> Hipotesis (H1): Existe relacion significativa -> Nivel: Correlacional.'
+    ],
+    correct: 2,
+    hitMsg: '"!Ahhh! !Esa logica es demasiado lineal para mi algoritmo!"',
+    missMsg: '"!Error! Tus variables estan mas desordenadas que mi seccion de Comentarios. !Piensa, detective!"'
+  },
+  {
+    name: 'Fase 3: La Prueba de Evidencia',
+    dialogue: '"!Mis servidores se sobrecalientan! Pero no tienes evidencia real. Solo suposiciones. !Como mides algo tan volatil como la atencion, mortal?!"',
+    question: '!Que instrumentos justifican la validez de nuestra recoleccion de datos?',
+    options: [
+      'Entrevistas a profesores y revision de perfiles publicos.',
+      'Cuestionario estandarizado de uso (VI) y Test de Atencion D2 validado (VD).',
+      'Encuesta de satisfaccion escolar y promedio de notas finales.'
+    ],
+    correct: 1,
+    hitMsg: '"!NOOO! !Instrumentos... validados... ahhh... error critico de sistema...!"',
+    missMsg: '"!Tus datos carecen de validez de constructo! !Me alimento de tu falta de rigor!"'
+  }
+];
+
+const RANKS = [
+  { min: 0, title: 'Detective Novato' },
+  { min: 30, title: 'Detective de Campo' },
+  { min: 55, title: 'Detective Estrella' },
+  { min: 85, title: 'Agente Maestro de la Ciencia' },
+  { min: 100, title: 'Domador del Algoritmo' }
+];
+
+const EASTER_EGGS = [
+  { selector: '#detectiveArt', msg: 'Si, soy un detective con emoji. El presupuesto de la agencia no da para mas.' },
+  { selector: '.title-screen h1', msg: 'No, no vamos a bailar. Esto es una investigacion seria.' },
+  { selector: '.score-panel', msg: 'Los puntos no se pueden canjear por snacks. Ya preguntamos.' }
+];
+
+/* ===== GAME STATE ===== */
+let currentCase = 0;
+let score = 0;
+let caseSolved = [false,false,false,false,false,false,false];
+let currentBossPhase = 0;
+let eggClicks = 0;
+
+/* ===== INITIALIZATION ===== */
+function init() {
+  buildExpediente();
+  buildBriefcase();
+  setupEasterEggs();
+  updateScore();
+}
+
+function buildExpediente() {
+  const el = document.getElementById('expedienteList');
+  el.innerHTML = CASES.map((c, i) => 
+    '<div class="expediente-item" id="exp'+i+'">' +
+      '<div class="ei-title">Caso '+(i+1)+': '+c.concept+'</div>' +
+      '<div class="ei-concept">'+c.name+'</div>' +
+      '<div class="ei-answer" id="expAns'+i+'"></div>' +
+    '</div>'
+  ).join('');
+}
+
+function buildBriefcase() {
+  const el = document.getElementById('briefcase');
+  el.innerHTML = CASES.map((c, i) =>
+    '<div class="brief-icon" id="bicon'+i+'">' +
+      c.icon +
+      '<div class="tooltip">'+c.iconLabel+'</div>' +
+    '</div>'
+  ).join('');
+}
+
+/* ===== EASTER EGGS ===== */
+function setupEasterEggs() {
+  const tip = document.getElementById('eeTooltip');
+  EASTER_EGGS.forEach(ee => {
+    const el = document.querySelector(ee.selector);
+    if (!el) return;
+    el.addEventListener('mouseenter', (e) => {
+      tip.textContent = ee.msg;
+      tip.style.left = Math.min(e.pageX, window.innerWidth - 260) + 'px';
+      tip.style.top = (e.pageY - 50) + 'px';
+      tip.classList.add('show');
+    });
+    el.addEventListener('mouseleave', () => tip.classList.remove('show'));
+  });
+}/* ===== NAVIGATION ===== */
+function openFolder(el) {
+  el.classList.add('open');
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function startGame(e) {
+  if(e) e.stopPropagation();
+  currentCase = 0;
+  score = 0;
+  caseSolved = [false,false,false,false,false,false,false];
+  currentBossPhase = 0;
+  eggClicks = 0;
+  updateScore();
+  buildExpediente();
+  buildBriefcase();
+  loadCase(0);
+}
+
+function loadCase(index) {
+  const c = CASES[index];
+  showScreen('caseScreen');
+  document.getElementById('caseNumber').textContent = 'CASO ' + (index+1) + ' DE 7 // CLASIFICADO';
+  document.getElementById('caseName').innerHTML = c.name;
+  document.getElementById('caseConcept').textContent = '[ ' + c.concept + ' ]';
+  document.getElementById('narrative').textContent = c.narrative;
+  document.getElementById('questionText').textContent = c.question;
+  document.getElementById('feedback').className = 'feedback narrator';
+  document.getElementById('feedback').style.display = 'none';
+  document.getElementById('nextBtn').style.display = 'none';
+  
+  const opts = document.getElementById('optionsContainer');
+  opts.innerHTML = c.options.map((o, i) =>
+    '<button class="option" onclick="checkAnswer('+i+')" id="opt'+i+'">'+String.fromCharCode(65+i)+'. '+o+'</button>'
+  ).join('');
+}
+
+/* ===== ANSWER CHECKING ===== */
+function checkAnswer(selected) {
+  const c = CASES[currentCase];
+  const fb = document.getElementById('feedback');
+  const opts = document.querySelectorAll('.option');
+  
+  if (selected === c.correct) {
+    opts.forEach((o, i) => {
+      o.disabled = true;
+      o.style.pointerEvents = 'none';
+      if (i === selected) o.classList.add('correct');
+    });
+    
+    fb.className = 'feedback narrator show success';
+    fb.textContent = c.successMsg;
+    
+    if (!caseSolved[currentCase]) {
+      score += 12; // 12 * 7 = 84 points max before boss
+      caseSolved[currentCase] = true;
+      updateScore();
+      markSolved(currentCase);
+    }
+    
+    showStamp();
+    
+    const nextBtn = document.getElementById('nextBtn');
+    nextBtn.style.display = 'inline-block';
+    nextBtn.textContent = currentCase < CASES.length - 1 ? 'Siguiente Caso \u2192' : 'Enfrentar la Anomalia \u2192';
+  } else {
+    const btn = document.getElementById('opt' + selected);
+    btn.classList.add('wrong');
+    setTimeout(() => btn.classList.remove('wrong'), 500);
+    
+    fb.className = 'feedback narrator show error';
+    fb.textContent = c.failMsgs[selected < c.correct ? selected : selected - 1] || c.failMsgs[0];
+  }
+}
+
+function showStamp() {
+  const el = document.getElementById('stampOverlay');
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+}
+
+function markSolved(index) {
+  const c = CASES[index];
+  document.getElementById('exp' + index).classList.add('solved');
+  document.getElementById('expAns' + index).textContent = c.expediente;
+  document.getElementById('bicon' + index).classList.add('unlocked');
+}
+
+function updateScore() {
+  document.getElementById('scoreDisplay').textContent = score;
+  let rank = RANKS[0].title;
+  for (const r of RANKS) { if (score >= r.min) rank = r.title; }
+  document.getElementById('rankDisplay').textContent = rank;
+}
+
+function nextCase() {
+  if (currentCase < CASES.length - 1) {
+    currentCase++;
+    loadCase(currentCase);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else {
+    initBossBattle();
+  }
+}
+
+/* ===== BOSS BATTLE ===== */
+function initBossBattle() {
+  currentBossPhase = 0;
+  showScreen('bossScreen');
+  renderBossScreen();
+}
+
+function renderBossScreen() {
+  const b = document.getElementById('bossScreen');
+  const phase = BOSS_PHASES[currentBossPhase];
+  
+  // Health bars logic
+  let healthHTML = '';
+  for(let i=0; i<3; i++) {
+    const isDepleted = i < currentBossPhase;
+    healthHTML += '<div class="health-segment '+(isDepleted?'depleted':'active')+'"><span>'+(i===0?'Validez':i===1?'Coherencia':'Evidencia')+'</span></div>';
+  }
+
+  b.innerHTML = 
+    '<div class="boss-arena">' +
+      '<div class="boss-entity" id="bossEntity">&#128065;</div>' +
+      '<h2 class="boss-name">EL ALGORITMO</h2>' +
+      '<div class="boss-subtitle">Entidad Devoradora de Atencion</div>' +
+      '<div class="health-bar-container">' +
+        '<div class="health-bar-label">Integridad Estructural del Algoritmo</div>' +
+        '<div class="health-bar-track">' + healthHTML + '</div>' +
+      '</div>' +
+      '<div class="boss-dialogue narrator" id="bossDialog">' + phase.dialogue + '</div>' +
+      '<div class="question-box" style="margin-top:20px; border-color:var(--neon-cyan); background:rgba(0,40,40,0.4);">' +
+        '<h3 style="color:var(--neon-cyan);">' + phase.name + ': ' + phase.question + '</h3>' +
+        '<div id="bossOptions"></div>' +
+      '</div>' +
+      '<button class="btn" id="bossNextBtn" style="display:none; margin-top:20px;" onclick="nextBossPhase()">Continuar Combate &#8594;</button>' +
+    '</div>';
+    
+  const opts = document.getElementById('bossOptions');
+  opts.innerHTML = phase.options.map((o, i) =>
+    '<button class="boss-option" onclick="checkBossAnswer('+i+')" id="bossOpt'+i+'">'+String.fromCharCode(65+i)+'. '+o+'</button>'
+  ).join('');
+}
+
+function checkBossAnswer(selected) {
+  const phase = BOSS_PHASES[currentBossPhase];
+  const dialog = document.getElementById('bossDialog');
+  const entity = document.getElementById('bossEntity');
+  const opts = document.querySelectorAll('.boss-option');
+  
+  if (selected === phase.correct) {
+    // Correct
+    opts.forEach((o, i) => {
+      o.disabled = true;
+      o.style.pointerEvents = 'none';
+      if (i === selected) o.classList.add('correct');
+    });
+    
+    dialog.textContent = phase.hitMsg;
+    dialog.style.color = 'var(--green)';
+    dialog.style.textShadow = 'none';
+    
+    // Hit animation
+    entity.classList.remove('hit');
+    void entity.offsetWidth;
+    entity.classList.add('hit');
+    
+    // Decrease visual health slightly before full rerender
+    const segments = document.querySelectorAll('.health-segment.active');
+    if(segments.length > 0) {
+      segments[0].style.transform = 'scaleY(0.7)';
+      segments[0].style.background = 'rgba(60,60,60,0.5)';
+    }
+
+    if(currentBossPhase === 0 && score < 100) {
+      score += 16; // Add remaining points to reach 100 (84 + 16)
+      updateScore();
+    }
+    
+    const nextBtn = document.getElementById('bossNextBtn');
+    nextBtn.style.display = 'inline-block';
+    
+    if (currentBossPhase >= BOSS_PHASES.length - 1) {
+      nextBtn.textContent = 'Dar Golpe Final \u2192';
+    }
+  } else {
+    // Wrong
+    const btn = document.getElementById('bossOpt' + selected);
+    btn.classList.add('wrong');
+    setTimeout(() => btn.classList.remove('wrong'), 500);
+    
+    dialog.textContent = phase.missMsg;
+    dialog.style.color = 'var(--red)';
+    
+    entity.classList.remove('enraged');
+    void entity.offsetWidth;
+    entity.classList.add('enraged');
+  }
+}
+
+function nextBossPhase() {
+  currentBossPhase++;
+  if (currentBossPhase < BOSS_PHASES.length) {
+    renderBossScreen();
+  } else {
+    triggerBossDefeat();
+  }
+}
+
+function triggerBossDefeat() {
+  const entity = document.getElementById('bossEntity');
+  entity.classList.add('defeated');
+  
+  document.getElementById('bossDialog').textContent = '"!NOOOO! !MIS RETENCIONES DE AUDIENCIA! !M-I-S  D-A-T-O-S!"';
+  document.getElementById('bossOptions').style.display = 'none';
+  document.getElementById('bossNextBtn').style.display = 'none';
+  
+  // Flash and go to victory after animation
+  setTimeout(() => {
+    const flash = document.getElementById('flashOverlay');
+    flash.classList.remove('flash');
+    void flash.offsetWidth;
+    flash.classList.add('flash');
+    
+    setTimeout(showVictoryScreen, 200);
+  }, 1500);
+}
+
+/* ===== VICTORY SCREEN ===== */
+function showVictoryScreen() {
+  showScreen('victoryScreen');
+  
+  score = 100;
+  updateScore();
+  
+  const v = document.getElementById('victoryScreen');
+  v.innerHTML = 
+    '<div class="title-screen">' +
+      '<div class="victory-title">!ANOMALIA NEUTRALIZADA!</div>' +
+      '<div class="victory-badge">&#127942;</div>' +
+      '<p class="narrator" style="margin:20px auto; max-width:500px; font-size:1.15rem;">El Algoritmo ha sido domesticado. Se desintegro en una nube de ceros y unos, dejando atras nada mas que silencio... y un monton de ninos parpadeando confundidos. La ciencia gana esta ronda, agente.</p>' +
+      '<div class="score-panel" style="max-width:300px; margin:20px auto;">' +
+        '<div class="rank" style="color:var(--gold); font-size:1.1rem;">Nuevo Rango Desbloqueado:</div>' +
+        '<div class="points" style="font-size:1.5rem; margin-top:5px;">Domador del Algoritmo</div>' +
+      '</div>' +
+      '<button class="btn" style="margin-top:20px;" onclick="showFinalScreen()">Ver Expediente Final &#8594;</button>' +
+    '</div>';
+    
+  createConfetti();
+  setTimeout(showStamp, 500);
+}
+
+function createConfetti() {
+  for(let i=0; i<50; i++) {
+    const conf = document.createElement('div');
+    conf.className = 'confetti-piece';
+    conf.style.left = Math.random() * 100 + 'vw';
+    conf.style.backgroundColor = ['#c9a84c', '#c0392b', '#27ae60', '#e8dcc8'][Math.floor(Math.random()*4)];
+    conf.style.setProperty('--dur', (Math.random() * 2 + 2) + 's');
+    conf.style.setProperty('--sx', (Math.random() * 100 - 50) + 'px');
+    conf.style.setProperty('--sx2', (Math.random() * 100 - 50) + 'px');
+    document.body.appendChild(conf);
+    
+    setTimeout(() => conf.remove(), 4000);
+  }
+}
+
+/* ===== FINAL SCREEN ===== */
+function showFinalScreen() {
+  showScreen('finalScreen');
+  let rank = RANKS[0].title;
+  for (const r of RANKS) { if (score >= r.min) rank = r.title; }
+  
+  const rotations = [-3, 2, -1, 3, -2, 1, -3];
+  let cardsHTML = CASES.map((c, i) =>
+    '<div class="evidence-card" style="--rot:'+rotations[i]+'deg">' +
+      '<div class="pin"></div>' +
+      '<div class="ec-title">'+c.concept+'</div>' +
+      '<div>'+c.expediente+'</div>' +
+    '</div>'
+  ).join('');
+  
+  document.getElementById('finalScreen').innerHTML =
+    '<div class="title-screen">' +
+      '<h1 style="margin-bottom:5px; cursor:pointer;" onclick="triggerEasterEgg(this)">&#128274; INFORME CERRADO</h1>' +
+      '<p class="narrator" style="margin-bottom:20px;">El caso esta resuelto. El expediente es solido. Ha demostrado que no se necesita fuerza bruta cuando se tiene metodo cientifico. Puede estar orgulloso, agente.</p>' +
+    '</div>' +
+    '<div class="cork-board">' +
+      '<h2>EXPEDIENTE COMPLETO: Operacion Atencion Perdida</h2>' +
+      '<svg class="red-string" id="redStringSvg"></svg>' +
+      '<div class="evidence-grid" id="evidenceGrid">' + cardsHTML + '</div>' +
+    '</div>' +
+    '<div class="score-panel" style="margin-top:20px;">' +
+      '<div class="points">' + score + ' Puntos</div>' +
+      '<div class="rank" style="font-size:1.2rem;margin-top:8px;">Rango Final: ' + rank + '</div>' +
+    '</div>' +
+    '<div class="fourth-wall-msg" id="fwMsg">"Agente... O deberia decir, Jugador. Gracias por completar esta operacion. Es ironico, !acabas de mantener una atencion sostenida perfecta mientras jugabas un juego sobre perder la atencion! Fin de la transmision."</div>' +
+    '<div class="final-buttons">' +
+      '<button class="btn btn-secondary" onclick="shareExpediente()">&#128203; Compartir Expediente</button>' +
+      '<button class="btn" onclick="restartGame()">&#128260; Reiniciar Investigacion</button>' +
+    '</div>';
+    
+  setTimeout(drawRedStrings, 300);
+}
+
+function triggerEasterEgg(el) {
+  eggClicks++;
+  if(eggClicks >= 3) {
+    document.getElementById('fwMsg').classList.add('show');
+    el.style.color = 'var(--neon-cyan)';
+    eggClicks = 0;
+  }
+}
+
+function drawRedStrings() {
+  const svg = document.getElementById('redStringSvg');
+  if (!svg) return;
+  const cards = document.querySelectorAll('.evidence-card');
+  if (cards.length < 2) return;
+  const parent = svg.parentElement;
+  const pRect = parent.getBoundingClientRect();
+  svg.setAttribute('width', pRect.width);
+  svg.setAttribute('height', pRect.height);
+  let paths = '';
+  for (let i = 0; i < cards.length - 1; i++) {
+    const a = cards[i].getBoundingClientRect();
+    const b = cards[i + 1].getBoundingClientRect();
+    const x1 = a.left - pRect.left + a.width / 2;
+    const y1 = a.top - pRect.top + a.height / 2;
+    const x2 = b.left - pRect.left + b.width / 2;
+    const y2 = b.top - pRect.top + b.height / 2;
+    paths += '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="#c0392b" stroke-width="2" opacity="0.6" stroke-dasharray="6,4"/>';
+  }
+  svg.innerHTML = paths;
+}
+
+function shareExpediente() {
+  let text = "EXPEDIENTE: OPERACION ATENCION PERDIDA\n==================================\n\n";
+  CASES.forEach((c, i) => {
+    text += "- " + c.concept + ":\n  " + c.expediente + "\n\n";
+  });
+  text += "Rango: Domador del Algoritmo (100 Puntos)\nEl caso ha sido cerrado gracias al metodo cientifico.";
+  
+  navigator.clipboard.writeText(text).then(() => {
+    const toast = document.getElementById('copyToast');
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 3000);
+  }).catch(err => {
+    console.error('No se pudo copiar: ', err);
+  });
+}
+
+function restartGame() {
+  const folder = document.querySelector('.physical-folder');
+  if(folder) folder.classList.remove('open');
+  
+  score = 0;
+  currentCase = 0;
+  caseSolved = [false,false,false,false,false,false,false];
+  updateScore();
+  buildExpediente();
+  buildBriefcase();
+  
+  showScreen('titleScreen');
+}
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+}
+
+/* ===== START ===== */
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
